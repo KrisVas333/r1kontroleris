@@ -390,6 +390,53 @@ def stop_everything():
     log("🛑 STOP")
 
 
+# ---------------------------------------------------------------- R1 Show (show.html): cue cards + stop words
+SHOW_PERSONA = "show"
+
+
+def norm(text):
+    """Lower case, Lithuanian letters folded (ą→a, ž→z), punctuation → spaces. The page does the same."""
+    import unicodedata
+    s = unicodedata.normalize("NFD", str(text or "").lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+
+
+def said(text, phrases):
+    """The longest phrase heard as whole words in text, or None."""
+    t = " %s " % norm(text)
+    hits = [p for p in phrases or [] if norm(p) and " %s " % norm(p) in t]
+    return max(hits, key=lambda p: len(norm(p))) if hits else None
+
+
+def show_cues():
+    """cues.yaml next to the show persona. Gestures outside the persona's whitelist are dropped here, not in the page."""
+    folder = r1ctl.find_item("agents", SHOW_PERSONA)
+    persona = r1ctl.load_yaml(os.path.join(folder, "persona.yaml"))
+    doc = r1ctl.load_yaml(os.path.join(folder, "cues.yaml"))
+    allowed = persona.get("commands", {}) or {}
+    dropped = []
+    items = list(doc.get("cues") or []) + [doc[k] for k in ("greeting", "wave") if isinstance(doc.get(k), dict)]
+    for c in items:
+        g = c.get("gesture")
+        if g and g not in allowed:
+            dropped.append(g)
+            c.pop("gesture")
+    return {"draft": bool(doc.get("draft")), "cues": doc.get("cues") or [], "greeting": doc.get("greeting") or {},
+            "wave": doc.get("wave") or {}, "stop_words": doc.get("stop_words") or [], "wake_words": doc.get("wake_words") or [],
+            "fallback": doc.get("fallback") or {}, "gestures": list(allowed), "dropped": dropped,
+            "persona": {"name": persona.get("name", SHOW_PERSONA), "greeting": persona.get("greeting", "")},
+            "dry_run_only": True}
+
+
+def show_stop_hit(text):
+    try:
+        words = show_cues()["stop_words"]
+    except (r1ctl.StepError, OSError):
+        words = []
+    return said(text, words or ["stop", "stok", "sustok"])
+
+
 class Handler(SimpleHTTPRequestHandler):
     # explicit types: Windows registries often map .js to text/plain, which breaks ES modules
     extensions_map = dict(SimpleHTTPRequestHandler.extensions_map, **{
@@ -432,8 +479,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         # Three pages can drive the robot. On the real robot only this one has the preview and the half-speed rule.
+        # The Show page is simulator-only for now: on --live it goes to R1 Remote like the Studio does.
         clean = posixpath.normpath("/" + unquote(re.split(r"[?#]", self.path)[0]).lstrip("/"))
-        if STATE["live"] and (clean in ("/", "/index.html", "/joga") or clean.startswith("/joga/")):
+        if STATE["live"] and (clean in ("/", "/index.html", "/joga", "/show", "/show.html") or clean.startswith("/joga/")):
             self.send_response(302)
             self.send_header("Location", "/phone.html")
             self.send_header("Content-Length", "0")
@@ -463,6 +511,17 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": str(e)}, 404)
         if self.path == "/api/library":
             return self.send_json(library())
+        if self.path == "/api/show/cues":
+            try:
+                return self.send_json(dict(show_cues(), live=STATE["live"]))
+            except (r1ctl.StepError, OSError, ValueError) as e:
+                return self.send_json({"error": str(e)}, 500)
+        if self.path in ("/show", "/show/"):
+            self.send_response(302)
+            self.send_header("Location", "/show.html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
         if self.path.startswith("/api/arm/"):  # noqa: E501 (recorded / keyframed arm moves)
             try:
                 return self.send_json(arm_csv(self.path.split("/")[-1]))
@@ -604,13 +663,21 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/save":
                 return self.send_json(save_dance(data))
             if self.path == "/api/ai":
-                persona = r1ctl.load_yaml(os.path.join(r1ctl.find_item("agents", data.get("persona", "host")),
-                                                       "persona.yaml"))
+                name = data.get("persona", "host")
+                if name == SHOW_PERSONA and show_stop_hit(data.get("text", "")):
+                    stop_everything()  # a spoken "stop" never reaches the AI
+                    return self.send_json({"reply": "", "emotion": None, "command": None, "stop": True})
+                persona = r1ctl.load_yaml(os.path.join(r1ctl.find_item("agents", name), "persona.yaml"))
                 if data.get("language") in ("Lithuanian", "English"):  # the Studio's "AI answers in" choice
                     persona["language"] = data["language"]
                 key = r1ctl.read_secret("ANTHROPIC_API_KEY", "~/.config/anthropic/api_key")
                 out = r1ctl.llm_reply(r1ctl.config(), persona, data.get("history", []), data["text"], key)
                 out["mock"] = not key
+                if out.get("command") not in (persona.get("commands") or {}):
+                    out["command"] = None  # the AI names only whitelisted moves, whatever the model wrote
+                if name == SHOW_PERSONA and not key:  # no "(mock) I heard" on air: the honest fallback line
+                    fb = show_cues()["fallback"]
+                    out["reply"] = fb.get("en" if persona.get("language") == "English" else "lt") or out["reply"]
                 log("🤖 %s" % out.get("reply", ""))
                 return self.send_json(out)
             return self.send_json({"error": "unknown endpoint"}, 404)

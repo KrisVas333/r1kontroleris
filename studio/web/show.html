@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R1 Show</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* R1 Show: one screen, readable from 2 m. Light brand, dyslexia-first: big type, left aligned, no italics, wide spacing. */
+:root{--bg:#FFFFFF;--panel:#F7F7F5;--line:#DCDCD6;--ink:#0A0A0A;--dim:#4A4A45;--red:#D90429;--ok:#147a3f;--warn:#8f5b00;
+  --r:4px;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--sans:Inter,-apple-system,system-ui,sans-serif;--stopH:96px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 var(--sans);letter-spacing:.01em;word-spacing:.06em}
+button,select,input{font:inherit;color:var(--ink)}
+button{cursor:pointer;border:2px solid var(--line);background:var(--panel);border-radius:var(--r);padding:12px 16px;font-weight:600}
+button:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.brand{font:700 24px var(--mono);display:flex;align-items:center;gap:10px}
+.brand .dot{width:14px;height:14px;border-radius:50%;background:var(--red)}
+.chip{font:700 15px var(--mono);border:2px solid var(--warn);color:var(--warn);border-radius:var(--r);padding:6px 10px}
+.spacer{flex:1}
+.langsw{display:flex;border:2px solid var(--line);border-radius:var(--r);overflow:hidden}
+.langsw button{border:0;border-radius:0;background:var(--panel);font:700 16px var(--mono);padding:8px 12px}
+.langsw button.on{background:var(--ink);color:#fff}
+a.ghost{color:var(--ink);text-decoration:none;border:2px solid var(--line);border-radius:var(--r);padding:8px 12px;font-weight:600;font-size:16px}
+main{display:grid;gap:16px;padding:16px 16px calc(var(--stopH) + 32px);grid-template-columns:1fr}
+@media (min-width:1000px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:14px;align-content:start}
+h2{font:700 18px var(--mono);margin:0;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.note{color:var(--dim);font-size:17px;margin:0}
+.warnline{color:var(--warn);font-weight:700;font-size:17px;margin:0}
+#mic{width:100%;min-height:120px;font:700 32px var(--sans);background:var(--ink);color:#fff;border-color:var(--ink);touch-action:none;user-select:none}
+#mic.rec{background:var(--red);border-color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.switch{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
+.switch input{width:28px;height:28px;accent-color:var(--red)}
+.box{background:var(--bg);border:2px solid var(--line);border-radius:var(--r);padding:12px 14px;min-height:64px}
+.box .lbl{font:700 15px var(--mono);color:var(--dim);display:block;margin-bottom:4px;text-transform:uppercase}
+#heard{font-size:24px}
+#reply{font:700 36px/1.35 var(--sans);min-height:130px;border-color:var(--ink)}
+#wake{font-weight:700;color:var(--ok)}
+#typed{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:var(--r);background:var(--bg)}
+#see{font-size:26px;font-weight:700;width:100%;min-height:76px;border-color:var(--ink)}
+.cam{position:relative;background:#111;border-radius:var(--r);overflow:hidden;aspect-ratio:4/3;max-height:260px}
+.cam video,.cam img,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+.cam .empty{position:absolute;inset:0;display:grid;place-items:center;color:#bbb;font-size:18px}
+.hidden{display:none!important}
+#gestures{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#gestures button{font-size:20px;min-height:64px}
+#cues{display:grid;gap:10px}
+#cues button{display:flex;gap:14px;align-items:center;text-align:left;font-size:24px;min-height:72px;background:var(--bg)}
+#cues button .n{font:700 20px var(--mono);background:var(--ink);color:#fff;border-radius:var(--r);min-width:40px;text-align:center;padding:4px 0}
+#cues button.on{border-color:var(--red)}
+#stage{position:relative;height:300px;background:linear-gradient(#fff,#EEEEEA);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+#stage3d{position:absolute;inset:0}
+#vol{width:220px;accent-color:var(--ink)}
+#log{font:14px/1.4 var(--mono);color:var(--dim);white-space:pre-wrap;max-height:120px;overflow:auto;margin:0}
+#stop{position:fixed;left:0;right:0;bottom:0;height:var(--stopH);border:0;border-radius:0;background:var(--red);color:#fff;
+  font:700 40px var(--mono);letter-spacing:.06em;z-index:10;padding-bottom:env(safe-area-inset-bottom,0px)}
+#stop:active{filter:brightness(.85)}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span>R1 Show</div>
+  <span class="chip" id="chipSim" data-i18n="sh.sim">🖥️ SIMULIATORIUS: robotas nejuda</span>
+  <div class="spacer"></div>
+  <span class="note" data-i18n="sh.keys">Klavišai</span>
+  <span id="langBox"></span>
+  <a class="ghost" href="index.html" data-i18n="sh.studio">Studija</a>
+</header>
+
+<main>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section class="card">
+      <button id="mic" type="button" data-i18n="sh.hold">🎙️ Laikyk ir kalbėk</button>
+      <label class="switch"><input type="checkbox" id="handsfree"><span data-i18n="sh.handsfree">Be rankų</span></label>
+      <p id="wake" hidden></p>
+      <p class="warnline" id="micNote" hidden></p>
+      <div class="box"><span class="lbl" data-i18n="sh.heard">Girdžiu</span><div id="heard">…</div></div>
+      <div class="box" id="reply" aria-live="polite">…</div>
+      <input id="typed" data-i18n-ph="sh.type" autocomplete="off" spellcheck="false">
+      <p class="note" id="aiNote"></p>
+    </section>
+
+    <section class="card">
+      <button id="see" type="button" data-i18n="sh.see">👁 Ką matai?</button>
+      <div class="row">
+        <label for="camSrc" data-i18n="sh.cam">Kamera</label>
+        <select id="camSrc">
+          <option value="off" data-i18n="sh.cam.off">Išjungta</option>
+          <option value="webcam" data-i18n="sh.cam.web">Šis kompiuteris</option>
+          <option value="robot" data-i18n="sh.cam.robot">Roboto kamera</option>
+        </select>
+      </div>
+      <div class="cam"><video id="video" class="hidden" playsinline muted></video><img id="mjpeg" class="hidden" alt=""><canvas id="overlay"></canvas>
+        <div class="empty" id="camEmpty">👁</div></div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sh.gestures">Gestai</h2>
+      <div id="gestures"></div>
+    </section>
+  </div>
+
+  <div style="display:grid;gap:16px;align-content:start">
+    <section class="card">
+      <h2 data-i18n="sh.cues">Kortelės</h2>
+      <p class="warnline" id="draft" hidden data-i18n="sh.draft">JUODRAŠTIS</p>
+      <p class="note" data-i18n="sh.cues.n">Spausk kortelę</p>
+      <div id="cues"><p class="note" data-i18n="sh.loading">Kraunasi…</p></div>
+    </section>
+
+    <section class="card">
+      <div id="stage"><div id="stage3d"></div></div>
+      <div class="row">
+        <label for="vol" data-i18n="sh.volume">Garsumas</label><input type="range" id="vol" min="0" max="100" value="90">
+        <label class="switch"><input type="checkbox" id="voiceOn" checked><span data-i18n="sh.voice">Kris balsas</span></label>
+      </div>
+      <div class="row"><button id="warm" type="button" data-i18n="sh.warm" data-i18n-title="sh.warm.t">🔊 Paruošti balsą</button><span class="note" id="warmNote"></span></div>
+      <pre id="log"></pre>
+    </section>
+  </div>
+</main>
+
+<button id="stop" type="button" data-i18n="sh.stop">■ STOP (Tarpas)</button>
+<script type="module" src="js/show.js"></script>
+</body>
+</html>

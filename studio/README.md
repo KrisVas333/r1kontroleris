@@ -39,6 +39,19 @@ Then click **🤖 Robot**, type GO. Space = STOP everywhere.
 ### Mac-direct (no backpack / PC2)
 `mac_bridge.py` (run with `~/r1/.venv-sdk/bin/python`, setup: `~/r1/build-cyclonedds.sh`) talks DDS to the robot over the cable (`--iface en16`) and serves `GET /state` plus `POST /say {text}`, `/led {r,g,b}`, `/volume {n}` on 127.0.0.1:8090. Read-only unless started with `--allow-commands`; then a command also needs the token from `POST /arm {"go":"GO"}` in header `X-R1-Arm` (10 idle minutes). `/stop` drops it, no PIN needed. `--bind 0.0.0.0` refuses to start without `--pin`. `server.py --bridge` routes robot-voice lines, the volume slider and `/api/bridge/*` through it, arms it with the same GO, disarms it on STOP/End, and shows a 🟢/🔴 chip in the header (🔊 = robot speaker, 💻 = this computer; click to switch). Unitree's TTS is English/Chinese only. No arm or hand commands here on purpose (FSM 816 lockout). Tests: `tests/test_mac_bridge.py` (fake link, nothing reaches DDS).
 
+## 🎬 R1 Show (TV / podcast screen) · `show.html`
+One screen for a live set: hold-to-talk mic, hands-free with a wake word („R1…“ / „er vienas…“), what it heard, what R1 says (big type, readable from 2 m), **👁 Ką matai?** (camera → words), 8 cue cards, 8 safe gestures, volume, a huge STOP (also Space / Esc). LT default, EN switch.
+```bash
+~/r1/sim/.venv/bin/python ~/r1/studio/server.py      # open http://localhost:8080/show.html in Chrome
+```
+- **Cue cards** `r1ctl/library/agents/show/cues.yaml`: question → answer (+ gesture), triggered by a button, keys 1–8 or a spoken keyword. Work with no API key and no internet. ⚠️ DRAFTS until Kris edits them. **🔊 Prepare voice** makes each line once in Kris's cloned voice (ElevenLabs credits) and keeps it, so the cards then speak offline.
+- **Persona** `agents/show/persona.yaml`: Lithuanian, adult audience, 1–2 sentences, honesty rules (robot run by a team, Kris Vas's cloned voice, no feelings or autonomy, no medical/legal/financial advice, no children by name).
+- **Order for every sentence:** STOP words (checked first, page AND server, never sent to the AI) → card / wave / greeting (longest phrase wins) → the AI. No key: the AI answers with the honest fallback line, never „(mock)“.
+- **Gestures:** only the persona whitelist (hello, wave_demo, shrug, thumbs_up_both, bow, cheer, happy, proud). The server drops any other name the AI or a card gives.
+- **⚠️ Simulator / dry-run only.** The page sends every gesture with `live:false`; on `--live` the server sends `/show.html` to R1 Remote like the Studio. Voice plays from the laptop (put a speaker behind the robot). Moving the real robot from this page needs its own server-side gate first.
+- Speech recognition is Chrome's (sends audio to Google, needs internet). No internet: use the cards or type in the box.
+- Tests: `tests/test_show.py` (17, incl. the page router in Node).
+
 ## Tabs
 | Tab | What |
 |---|---|

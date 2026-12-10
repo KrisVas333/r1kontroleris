@@ -17,10 +17,17 @@ export function route(text, cues) {
   if (said(text, (cues && cues.stop_words) || ["stop", "stok", "sustok"])) return { kind: "stop" };
   const options = [];
   for (const c of cues.cues || []) options.push([c, c.keywords]);
-  if (cues.wave && cues.wave.keywords) options.push([{ id: "wave", gesture: "hello", answer: "", ...cues.wave }, cues.wave.keywords]);
+  if (cues.wave && cues.wave.keywords) options.push([{ id: "wave", gesture: "wave_demo", answer: "", ...cues.wave }, cues.wave.keywords]);
   if (cues.greeting && cues.greeting.keywords) options.push([{ id: "greeting", ...cues.greeting }, cues.greeting.keywords]);
+  // A card fires only if the matched phrase covers at least half of the sentence's words ("Labas, papasakok apie ateitį" is not a greeting).
+  const total = norm(text).split(" ").filter(Boolean).length;
   let best = null, len = 0;
-  for (const [c, kws] of options) { const hit = said(text, kws); if (hit && norm(hit).length > len) { best = c; len = norm(hit).length; } }
+  for (const [c, kws] of options) {
+    const hit = said(text, kws);
+    if (!hit) continue;
+    const words = norm(hit).split(" ").length;
+    if (words * 2 >= total && norm(hit).length > len) { best = c; len = norm(hit).length; }
+  }
   return best ? { kind: "cue", cue: best } : { kind: "ai" };
 }
 

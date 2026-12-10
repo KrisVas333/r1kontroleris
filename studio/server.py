@@ -673,7 +673,8 @@ class Handler(SimpleHTTPRequestHandler):
                 key = r1ctl.read_secret("ANTHROPIC_API_KEY", "~/.config/anthropic/api_key")
                 out = r1ctl.llm_reply(r1ctl.config(), persona, data.get("history", []), data["text"], key)
                 out["mock"] = not key
-                if out.get("command") not in (persona.get("commands") or {}):
+                cmd = out.get("command")
+                if not isinstance(cmd, str) or cmd not in (persona.get("commands") or {}):
                     out["command"] = None  # the AI names only whitelisted moves, whatever the model wrote
                 if name == SHOW_PERSONA and not key:  # no "(mock) I heard" on air: the honest fallback line
                     fb = show_cues()["fallback"]

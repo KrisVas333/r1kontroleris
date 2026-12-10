@@ -26,8 +26,8 @@ PORT = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 # Hard line from Kris's brief: never on the show whitelist.
-FORBIDDEN_NAMES = {"party"}
-REQUIRED = {"hello", "wave_demo", "shrug", "thumbs_up_both", "bow"}
+FORBIDDEN_NAMES = {"party", "hello"}  # hello = factory preset #27 + an English voice line on a real robot
+REQUIRED = {"wave_demo", "shrug", "thumbs_up_both", "bow"}
 
 
 def call(path, body=None, ok=True, raw=False):
@@ -93,9 +93,11 @@ class Cues(Base):
     def test_every_answer_is_short_lithuanian_and_has_no_em_dash(self):
         c = server.show_cues()
         lines = [x["answer"] for x in c["cues"]] + [c["greeting"]["answer"], c["fallback"]["lt"]]
-        for a in lines:
+        lines_en = [x["answer_en"] for x in c["cues"]] + [c["greeting"]["answer_en"], c["fallback"]["en"]]
+        for a in lines + lines_en:
             self.assertNotIn("—", a, a)
-            self.assertLessEqual(len([s for s in re.split(r"[.!?]+", a) if s.strip()]), 2, a)
+            body = re.sub(r"^\w+!\s*", "", a)  # a one-word "Labas!" / "Hi!" opener is a greeting, not a sentence
+            self.assertLessEqual(len([s for s in re.split(r"[.!?]+", body) if s.strip()]), 2, a)
         lt = "".join(lines)
         self.assertTrue(set("ąčęėįšųūž") & set(lt), "answers should be Lithuanian")
         for x in c["cues"]:
@@ -104,9 +106,38 @@ class Cues(Base):
 
     def test_voice_card_says_whose_voice_it_is(self):
         built = next(x for x in server.show_cues()["cues"] if x["id"] == "built")
-        self.assertIn("Kris Vas", built["answer"])
-        self.assertIn("klonuot", built["answer"])
+        self.assertIn("Kriso balsu", built["answer"])
+        self.assertIn("dirbtinio intelekto sukurta kopija", built["answer"])
         self.assertTrue(server.said("Kieno tavo balsas?", built["keywords"]))
+
+    def test_voice_clone_is_disclosed_up_front(self):
+        c = server.show_cues()
+        who = next(x for x in c["cues"] if x["id"] == "who")
+        for a in (c["greeting"]["answer"], c["greeting"]["answer_en"], who["answer"], who["answer_en"], c["persona"]["greeting"]):
+            self.assertRegex(a, r"Kriso bals[ou]|Kris's voice", a)
+        self.assertIn("dirbtinio intelekto sukurta kopija", c["greeting"]["answer"])
+        self.assertIn("AI-made copy", c["greeting"]["answer_en"])
+        self.assertEqual(c["persona"]["greeting"], c["greeting"]["answer"])
+
+    def test_no_single_word_keywords_that_steal_sentences(self):
+        c = server.show_cues()
+        banned = {"pavojingas", "dangerous", "joke", "hi", "hey", "bye"}
+        kws = [k for x in c["cues"] + [c["greeting"], c["wave"]] for k in x.get("keywords", [])]
+        self.assertFalse(banned & {server.norm(k) for k in kws})
+        self.assertNotIn("ar vienas", [server.norm(w) for w in c["wake_words"]])
+
+    def test_wave_and_greeting_use_wave_demo_never_hello(self):
+        c = server.show_cues()
+        self.assertEqual(c["wave"]["gesture"], "wave_demo")
+        for x in c["cues"] + [c["greeting"], c["wave"]]:
+            self.assertNotEqual(x.get("gesture"), "hello", x.get("id", "greeting/wave"))
+        self.assertEqual(c["dropped"], [])
+
+    def test_yaml_files_have_no_em_dash(self):
+        folder = r1ctl.find_item("agents", "show")
+        for n in ("cues.yaml", "persona.yaml"):
+            with open(os.path.join(folder, n), encoding="utf-8") as f:
+                self.assertNotIn("—", f.read(), n)
 
     def test_unlisted_gesture_in_a_card_is_dropped_by_the_server(self):
         real = r1ctl.load_yaml
@@ -174,6 +205,7 @@ class Whitelist(Base):
         cmds = self.persona()["commands"]
         names = set(cmds) | {v for v in cmds.values() if isinstance(v, str)}
         self.assertTrue(REQUIRED <= set(cmds), REQUIRED - set(cmds))
+        self.assertGreaterEqual(len(cmds), 6)
         self.assertLessEqual(len(cmds), len(REQUIRED) + 3, "at most 3 extra moves")
         self.assertFalse(names & FORBIDDEN_NAMES, names & FORBIDDEN_NAMES)
         self.assertFalse([n for n in names if n.startswith("joga")], "no yoga files")
@@ -219,6 +251,11 @@ class AiNoKey(Base):
         out = call("/api/ai", {"text": "What day is it?", "persona": "show", "language": "English"})
         self.assertEqual(out["reply"], server.show_cues()["fallback"]["en"])
 
+    def test_non_string_command_from_the_model_cannot_raise(self):
+        for bad in ([], ["bow"], {"a": 1}, 7, True):
+            self.spy_llm({"reply": "ok", "emotion": None, "command": bad})
+            self.assertIsNone(call("/api/ai", {"text": "hi", "persona": "show"})["command"], repr(bad))
+
     def test_mock_can_still_pick_a_whitelisted_move(self):
         out = call("/api/ai", {"text": "please bow", "persona": "show"})
         self.assertEqual(out["command"], "bow")
@@ -249,6 +286,20 @@ console.log(JSON.stringify(out));
             return json.loads(subprocess.run(["node", f.name], capture_output=True, text=True, timeout=30, check=True).stdout)
         finally:
             os.remove(f.name)
+
+    def test_long_sentences_do_not_trigger_a_card(self):
+        out = self.run_js(["Ar dirbtinis intelektas pavojingas?", "Labas, papasakok apie ateitį", "Ką gali pasakyti apie robotų ateitį?",
+                           "Kodėl vaikai mokosi programuoti?", "Kas tu esi?", "Ar tu pavojingas?", "Papasakok anekdotą",
+                           "Ko mokosi vaikai?", "Atsisveikink", "Kokie jūsų planai ateičiai?", "Pamojuok", "Bye bye"])
+        for s in ("Ar dirbtinis intelektas pavojingas?", "Labas, papasakok apie ateitį", "Ką gali pasakyti apie robotų ateitį?",
+                  "Kodėl vaikai mokosi programuoti?", "Kokie jūsų planai ateičiai?", "Bye bye"):
+            self.assertEqual(out[s], "ai", s)
+        self.assertEqual(out["Kas tu esi?"], "cue:who")
+        self.assertEqual(out["Ar tu pavojingas?"], "cue:danger")
+        self.assertEqual(out["Papasakok anekdotą"], "cue:joke")
+        self.assertEqual(out["Ko mokosi vaikai?"], "cue:kids")
+        self.assertEqual(out["Atsisveikink"], "cue:bye")
+        self.assertEqual(out["Pamojuok"], "cue:wave")
 
     def test_stop_first_then_cards_then_ai(self):
         out = self.run_js(["Labas, kas tu esi?", "Stok, kas tu esi?", "ką matai?", "Pamojuok!", "Labas!", "Ar tu pavojingas?",

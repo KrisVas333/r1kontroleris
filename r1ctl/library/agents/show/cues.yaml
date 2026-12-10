@@ -10,59 +10,60 @@ draft: true
 stop_words: [stop, stok, sustok, stokit, sustokit, stokite, sustokite, halt, freeze]
 
 # Hands-free listening only reacts to sentences that start with one of these.
-wake_words: [r1, r 1, er vienas, ar vienas, r vienas, err vienas, are one, r one, ar one]
+wake_words: [r1, r 1, er vienas, r vienas, err vienas, r one]
 
 # Said when the AI is off (no key, no internet) and no card matches.
 fallback:
-  lt: "Geras klausimas. Šito manęs dar neišmokė, todėl žodį perleidžiu Kris."
-  en: "Good question. My team has not taught me that one yet, so I will pass it to Kris."
+  lt: "Geras klausimas. Į jį dar neturiu atsakymo, todėl žodį perleidžiu Krisui."
+  en: "Good question. I don't have an answer to it yet, so I hand over to Kris."
 
+# A card fires only when its matched phrase covers at least half of the words of the sentence (showroute.js).
 greeting:
-  keywords: [labas, labukas, sveiki, sveikas, laba diena, hello, hi, hey]
-  answer: "Labas! Aš esu R1, robotas iš Robotikos Akademijos."
-  answer_en: "Hello! I'm R1, a robot from Robotikos Akademija."
-  gesture: hello
+  keywords: [labas, labukas, sveiki, sveikas, laba diena, hello]
+  answer: "Labas! Aš esu R1, robotas iš Robotikos Akademijos. Kalbu Kriso balsu, bet tai dirbtinio intelekto sukurta kopija."
+  answer_en: "Hi! I'm R1, a robot from Robotikos Akademija. I speak with Kris's voice, but it is an AI-made copy."
+  gesture: wave_demo
 
 wave:
   keywords: [pamojuok, pamojuokit, pamojuokite, pamojuoti, mojuok, pamosuok, wave, wave hello]
-  gesture: hello
+  gesture: wave_demo
 
 cues:
   - id: who
     question: "Kas tu esi?"
     question_en: "Who are you?"
     keywords: [kas tu esi, kas tu toks, kas jus esate, prisistatyk, who are you, introduce yourself]
-    answer: "Aš esu R1, humanoidinis robotas iš Robotikos Akademijos. Esu mašina, kurią valdo žmonių komanda."
-    answer_en: "I'm R1, a humanoid robot from Robotikos Akademija. I'm a machine, run by a team of people."
-    gesture: hello
+    answer: "Aš esu R1, humanoidinis robotas iš Robotikos Akademijos. Kalbu Kriso balso kopija, o atsakymus man paruošė žmonės ir dirbtinis intelektas."
+    answer_en: "I'm R1, a humanoid robot from Robotikos Akademija. I speak with a copy of Kris's voice, and people and AI prepared my answers."
+    gesture: wave_demo
 
   - id: can
     question: "Ką moki daryti?"
     question_en: "What can you do?"
     keywords: [ka moki, ka tu moki, ka gali, ka tu gali, ka sugebi, what can you do]
-    answer: "Moku kalbėtis, rodyti kelis rankų gestus ir per kamerą atpažinti daiktus. Atsakymus man padeda ruošti dirbtinis intelektas ir komanda."
-    answer_en: "I can talk, make a few arm gestures and recognise objects through my camera. AI and my team help me prepare the answers."
+    answer: "Atsakau į paruoštus klausimus Kriso balsu ir per kamerą atpažįstu kasdienius daiktus. Rankų gestus kol kas rodau tik ekrane."
+    answer_en: "I answer prepared questions in Kris's voice and recognise everyday objects through the camera. For now I show arm gestures only on screen."
     gesture: proud
 
   - id: built
     question: "Kas tave sukūrė? Kieno tavo balsas?"
     question_en: "Who built you? Whose voice is that?"
     keywords: [kas tave sukure, kas tave pagamino, kas tave padare, kieno balsas, kieno tavo balsas, kieno balsu, who built you, who made you, whose voice]
-    answer: "Mano kūną pagamino Unitree, o kalbėti išmokė Robotikos Akademijos komanda. Kalbu Kris Vas klonuotu balsu, tai dirbtinio intelekto sukurta jo balso kopija."
-    answer_en: "Unitree built my body, and the Robotikos Akademija team taught me to talk. I speak with Kris Vas's cloned voice, an AI copy of his voice."
+    answer: "Mano kūną pagamino Unitree, o programą, per kurią kalbu, sukūrė Kris su dirbtinio intelekto pagalba. Kalbu Kriso balsu, bet tai dirbtinio intelekto sukurta kopija."
+    answer_en: "Unitree made my body, and Kris built the program I speak through with the help of AI. I speak with Kris's voice, but it is an AI-made copy."
 
   - id: danger
     question: "Ar tu pavojingas?"
     question_en: "Are you dangerous?"
-    keywords: [ar tu pavojingas, pavojingas, ar pavojinga, ar saugu, are you dangerous, dangerous, are you safe]
-    answer: "Ne. Mano rankos juda lėtai, o šalia visada stovi žmogus, kuris bet kada gali mane sustabdyti."
-    answer_en: "No. My arms move slowly, and a person always stands next to me who can stop me at any moment."
+    keywords: [ar tu pavojingas, ar pavojinga, ar saugu, are you dangerous, are you safe]
+    answer: "Esu mašina, todėl su manimi elgiamasi atsargiai. Rankomis darau tik mažus gestus, o šalia stovi žmogus, kuris bet kada gali mane sustabdyti."
+    answer_en: "I'm a machine, so people handle me with care. I only make small arm gestures, and a person stands next to me who can stop me at any time."
     gesture: shrug
 
   - id: kids
     question: "Ko vaikai mokosi Robotikos Akademijoje?"
     question_en: "What do kids learn at Robotikos Akademija?"
-    keywords: [ko mokosi vaikai, ko vaikai mokosi, vaikai mokosi, ka veikia vaikai, ko mokote, what do kids learn, what do children learn]
+    keywords: [ko mokosi vaikai, ko vaikai mokosi, ka veikia vaikai, ko mokote, what do kids learn, what do children learn]
     answer: "Vaikai konstruoja ir programuoja robotus, kuria žaidimus ir mokosi spręsti problemas komandoje. Svarbiausia, kad technologijas jie kuria, o ne tik naudoja."
     answer_en: "Kids build and program robots, make games and learn to solve problems as a team. The point is that they create technology, not just use it."
     gesture: thumbs_up_both
@@ -70,7 +71,7 @@ cues:
   - id: joke
     question: "Papasakok anekdotą"
     question_en: "Tell a joke"
-    keywords: [anekdota, anekdotas, pajuokauk, juokeli, juokelis, tell a joke, tell me a joke, joke]
+    keywords: [anekdota, anekdotas, pajuokauk, juokeli, juokelis, tell a joke, tell me a joke]
     answer: "Kodėl robotas niekada nepavargsta? Nes jis visada pasikrovęs."
     answer_en: "Why is a robot never tired? Because it is always fully charged."
     gesture: happy
@@ -80,13 +81,13 @@ cues:
     question_en: "What do you see?"
     keywords: [ka matai, ka tu matai, ka dabar matai, what do you see, what can you see]
     action: vision           # the camera describes what it sees; this answer is used when the camera is off
-    answer: "Mano akys dabar išjungtos. Kai kamera įjungta, atpažįstu žmones ir kasdienius daiktus."
-    answer_en: "My eyes are switched off right now. When the camera is on, I recognise people and everyday objects."
+    answer: "Mano kamera dabar išjungta. Kai ji įjungta, matau žmones ir atpažįstu kasdienius daiktus."
+    answer_en: "My camera is switched off right now. When it is on, I see people and recognise everyday objects."
 
   - id: bye
     question: "Atsisveikink"
     question_en: "Say goodbye"
-    keywords: [atsisveikink, iki pasimatymo, viso gero, sudie, goodbye, good bye, bye]
-    answer: "Ačiū, kad pakvietėte. Iki pasimatymo, ir kurkite savo robotus!"
+    keywords: [atsisveikink, iki pasimatymo, viso gero, sudie, goodbye, good bye]
+    answer: "Ačiū, kad pakvietėte. Iki pasimatymo ir kurkite savo robotus!"
     answer_en: "Thank you for having me. Goodbye, and go build your own robots!"
     gesture: bow

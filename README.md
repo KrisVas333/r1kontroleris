@@ -1,10 +1,12 @@
-# r1-studio — Unitree R1 EDU Pro + BrainCo Revo2 control kit (Robotikos Akademija)
+# r1kontroleris — Unitree R1 EDU Pro + BrainCo Revo2 control kit (Robotikos Akademija)
 
 Open source (MIT). Built by Kris Vas · Robotikos Akademija, Vilnius.
 **Start here:** [Tutorial / pamoka (LT + EN)](docs/TUTORIAL.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 Browser studio (blocks · 45-move deck · AI host · vision · telepresence) + terminal controller (`r1ctl`) + simulator preview, for a Unitree R1 EDU Pro.
 **Status 2026-10-23:** ✅ simulator + browser tested · ⚠️ not yet run on the real robot.
+
+**Two apps, one server** (`studio/server.py`): **R1 Studio** at `http://localhost:8080` (blocks, moves, camera, AI host) and **R1 Show** at `http://localhost:8080/show.html` (one screen for a live set: voice, cue cards, a camera that names and counts objects and raised fingers, STOP).
 
 | Folder | What |
 |---|---|

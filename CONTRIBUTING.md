@@ -4,7 +4,7 @@
 
 **Paleisk simuliatoriuje (Mac arba Linux, robotas nereikalingas):**
 ```bash
-git clone https://github.com/KrisVas333/r1-studio ~/r1 && cd ~/r1
+git clone https://github.com/KrisVas333/r1kontroleris ~/r1 && cd ~/r1
 cd sim && git clone --depth 1 --filter=blob:none --sparse https://github.com/unitreerobotics/unitree_mujoco \
   && (cd unitree_mujoco && git sparse-checkout set unitree_robots/r1) \
   && python3 -m venv .venv && .venv/bin/pip install mujoco pyyaml numpy "imageio[ffmpeg]" && cd ..

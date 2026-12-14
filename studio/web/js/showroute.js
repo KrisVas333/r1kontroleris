@@ -28,7 +28,33 @@ export function route(text, cues) {
     const words = norm(hit).split(" ").length;
     if (words * 2 >= total && norm(hit).length > len) { best = c; len = norm(hit).length; }
   }
-  return best ? { kind: "cue", cue: best } : { kind: "ai" };
+  if (best) return { kind: "cue", cue: best };
+  // No card matched: a counting question goes to the camera, not the AI.
+  if (said(text, COUNT_FINGERS)) return { kind: "count", what: "fingers" };
+  if (said(text, COUNT_OBJECTS)) return { kind: "count", what: "objects" };
+  return { kind: "ai" };
+}
+
+const COUNT_FINGERS = ["pirštų", "pirštus", "pirštai", "fingers"];
+const COUNT_OBJECTS = ["suskaičiuok", "skaičiuok", "kiek daiktų", "kiek žmonių", "kiek matai", "how many", "count"];
+
+// Lithuanian number agreement: 1 pirštą · 2 pirštus · 10 pirštų · 21 pirštą. English: pass the plural as both few and many.
+export function plural(n, one, few, many) {
+  const d = n % 10, h = n % 100;
+  if (d === 1 && h !== 11) return one;
+  return d >= 2 && (h < 10 || h >= 20) ? few : many;
+}
+
+// Raised fingers on all hands in view. hands = MediaPipe hand landmarks (21 points each); null when no hand.
+export function fingerCount(hands) {
+  if (!hands || !hands.length) return null;
+  let n = 0;
+  for (const l of hands) {
+    const d = (a, b) => Math.hypot(l[a].x - l[b].x, l[a].y - l[b].y);
+    for (const [tip, pip] of [[8, 6], [12, 10], [16, 14], [20, 18]]) if (d(tip, 0) > d(pip, 0) * 1.1) n++;
+    if (d(4, 17) > d(2, 17) * 1.15) n++;   // thumb: tip well away from the little-finger knuckle
+  }
+  return n;
 }
 
 // Hands-free: "" = only the wake word was said, text = what follows it, null = no wake word at the start.

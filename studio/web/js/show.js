@@ -51,6 +51,8 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^[1-9]$/.test(e.key)) { const c = CUES.cues[+e.key - 1]; if (c) { e.preventDefault(); playCue(c); } }
   else if (e.key.toLowerCase() === "v") { e.preventDefault(); seeNow(); }
+  else if (e.key.toLowerCase() === "c") { e.preventDefault(); countNow("objects"); }
+  else if (e.key.toLowerCase() === "f") { e.preventDefault(); countNow("fingers"); }
 });
 
 // ---------------------------------------------------------------- voice out (Kris cloned voice via /api/tts, else the browser's)
@@ -124,6 +126,23 @@ async function seeNow(cue) {
   await Promise.all([speak(text, sig), gesture(cue.gesture, sig)]);
 }
 $("see").onclick = () => seeNow();
+// "Suskaičiuok" / "Kiek pirštų?": the camera counts, no AI and no internet needed.
+async function countNow(what) {
+  ctl.abort(); ctl = new AbortController();
+  if (audio) audio.pause();
+  const sig = ctl.signal;
+  if (vision.source === "off") {
+    setReply(t("sh.camwait"));
+    await camera(STATUS.camera ? "robot" : "webcam");
+    await sleep(2000, sig);
+  }
+  if (sig.aborted) return;
+  const text = vision.source === "off" ? t("see.nothing") : what === "fingers" ? vision.fingersText() : vision.countText();
+  logLine((what === "fingers" ? "✋ " : "🔢 ") + text);
+  await speak(text, sig);
+}
+$("countObj").onclick = () => countNow("objects");
+$("countFing").onclick = () => countNow("fingers");
 
 // ---------------------------------------------------------------- cue cards (offline)
 async function playCue(cue) {
@@ -164,6 +183,7 @@ async function handle(text) {
   const r = route(text);
   if (r.kind === "stop") return stopAll(text);   // never reaches the AI
   if (r.kind === "cue") return playCue(r.cue);
+  if (r.kind === "count") return countNow(r.what);
   ctl.abort(); ctl = new AbortController();
   const sig = ctl.signal;
   setReply(t("sh.waiting"));

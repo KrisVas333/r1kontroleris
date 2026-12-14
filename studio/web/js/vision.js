@@ -1,4 +1,5 @@
 import { t, tf } from "./i18n.js";
+import { fingerCount, plural } from "./showroute.js";
 // Camera + vision in the browser (MediaPipe, offline from /vendor):
 // hand signs · objects (80 everyday COCO classes) · colors · body pose. Source: this computer's camera
 // or the robot/server stream (/api/camera.mjpg).
@@ -20,8 +21,8 @@ export class Vision {
   async init() {
     if (this.rec) return;
     const files = await FilesetResolver.forVisionTasks("vendor/wasm");
-    this.rec = await GestureRecognizer.createFromOptions(files, { baseOptions: { modelAssetPath: "vendor/gesture_recognizer.task" }, runningMode: "VIDEO", numHands: 1 });
-    this.det = await ObjectDetector.createFromOptions(files, { baseOptions: { modelAssetPath: "vendor/efficientdet_lite0.tflite" }, runningMode: "VIDEO", scoreThreshold: 0.45, maxResults: 5 });
+    this.rec = await GestureRecognizer.createFromOptions(files, { baseOptions: { modelAssetPath: "vendor/gesture_recognizer.task" }, runningMode: "VIDEO", numHands: 2 });
+    this.det = await ObjectDetector.createFromOptions(files, { baseOptions: { modelAssetPath: "vendor/efficientdet_lite0.tflite" }, runningMode: "VIDEO", scoreThreshold: 0.45, maxResults: 20 });
     this.poser = await PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: "vendor/pose_landmarker_lite.task" }, runningMode: "VIDEO", numPoses: 1 });
   }
 
@@ -48,7 +49,7 @@ export class Vision {
     if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
     this.stream = null; this.img.src = ""; this.empty.classList.remove("hidden");
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.objects = []; this.pose = null; this.landmarks = null; this.current = null;
+    this.objects = []; this.pose = null; this.landmarks = null; this.hands = null; this.current = null;
   }
 
   fire(kind, key, fn, ms = 2500) {
@@ -74,8 +75,8 @@ export class Vision {
         for (const p of res.landmarks[0]) { c.beginPath(); c.arc(p.x * w, p.y * h, 4, 0, 7); c.fill(); }
         const g = res.gestures[0] && res.gestures[0][0];
         sign = g && g.categoryName !== "None" && g.score > 0.6 ? g.categoryName : null;
-        this.landmarks = res.landmarks[0];
-      } else this.landmarks = null;
+        this.landmarks = res.landmarks[0]; this.hands = res.landmarks;
+      } else { this.landmarks = null; this.hands = null; }
       if (sign && sign === this.last) this.stable++; else { this.stable = 0; this.last = sign; }
       if (sign && this.stable === 6) this.fire("sign", sign, () => this.onSign(sign, NAMES[sign] || sign));
       this.current = sign;
@@ -133,6 +134,25 @@ export class Vision {
     if (this.color) parts.push(t("see.color", { c: tf("color." + this.color, this.color) }));
     if (this.current) parts.push(t("see.sign", { s: NAMES[this.current] || "" }));
     return parts.length ? t("see.prefix") + parts.join(t("see.andlist")) + "." : t("see.nothing");
+  }
+
+  // how many of each object, in words: "Suskaičiavau 4 daiktus: žmogus 1, puodelis 3."
+  countText() {
+    const by = {};
+    for (const o of this.objects) by[o.name] = (by[o.name] || 0) + 1;
+    const names = Object.keys(by);
+    if (!names.length) return t("see.nothing");
+    const n = this.objects.length;
+    return t("count.objects", { n, things: plural(n, t("count.thing1"), t("count.thing2"), t("count.thing10")),
+      list: names.map((k) => tf("obj." + k, k) + " " + by[k]).join(", ") });
+  }
+
+  // raised fingers on the hands in view, in words
+  fingersText() {
+    const n = fingerCount(this.hands);
+    if (n === null) return t("count.nohand");
+    if (n === 0) return t("count.fingers0");
+    return t("count.fingers", { n, f: plural(n, t("count.finger1"), t("count.finger2"), t("count.finger10")) });
   }
 
   // finger curl 0..1 for the "copy my hand" mirror, Revo2 order

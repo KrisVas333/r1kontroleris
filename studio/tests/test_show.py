@@ -273,9 +273,17 @@ class PageRouting(unittest.TestCase):
     def run_js(self, cases):
         cues = server.show_cues()
         script = """
-import { route, stripWake, norm } from %s;
+import { route, stripWake, norm, fingerCount, plural } from %s;
 const cues = %s, cases = %s, out = {};
-for (const c of cases) { const r = route(c, cues); out[c] = r.kind === "cue" ? "cue:" + r.cue.id : r.kind; }
+for (const c of cases) { const r = route(c, cues); out[c] = r.kind === "cue" ? "cue:" + r.cue.id : r.kind === "count" ? "count:" + r.what : r.kind; }
+// a fake hand: wrist at 0,0; ext = [thumb, index, middle, ring, little] raised or not
+const hand = (ext) => { const l = Array.from({ length: 21 }, () => ({ x: 0, y: 0 }));
+  l[17] = { x: 1, y: 1 }; l[2] = { x: -0.5, y: 0.5 }; l[4] = ext[0] ? { x: -2, y: 1 } : { x: 0.5, y: 1 };
+  [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([tip, pip], i) => { l[pip] = { x: i, y: 1 }; l[tip] = { x: i, y: ext[i + 1] ? 2 : 0.5 }; });
+  return l; };
+out.__fingers = [fingerCount(null), fingerCount([hand([1, 1, 1, 1, 1])]), fingerCount([hand([0, 0, 0, 0, 0])]),
+  fingerCount([hand([0, 1, 1, 0, 0])]), fingerCount([hand([1, 1, 1, 1, 1]), hand([1, 1, 1, 1, 1])])];
+out.__plural = [1, 2, 10, 11, 21, 22].map((n) => plural(n, "pirštą", "pirštus", "pirštų"));
 out.__wake = [stripWake("R1, kas tu esi?", cues.wake_words), stripWake("er vienas", cues.wake_words), stripWake("kas tu esi", cues.wake_words)];
 out.__norm = norm("Ką MATAI, R1?");
 console.log(JSON.stringify(out));
@@ -317,6 +325,18 @@ console.log(JSON.stringify(out));
         self.assertEqual(out["Ko stokoja mokyklos?"], "ai")
         self.assertEqual(out["__wake"], ["kas tu esi?", "", None])
         self.assertEqual(out["__norm"], server.norm("Ką MATAI, R1?"), "page and server fold text differently")
+
+    def test_counting_questions_go_to_the_camera(self):
+        out = self.run_js(["Kiek pirštų rodau?", "How many fingers?", "Suskaičiuok daiktus", "Kiek daiktų ant stalo?",
+                           "Kiek tau metų?", "Stok, suskaičiuok"])
+        self.assertEqual(out["Kiek pirštų rodau?"], "count:fingers")
+        self.assertEqual(out["How many fingers?"], "count:fingers")
+        self.assertEqual(out["Suskaičiuok daiktus"], "count:objects")
+        self.assertEqual(out["Kiek daiktų ant stalo?"], "count:objects")
+        self.assertEqual(out["Kiek tau metų?"], "ai")
+        self.assertEqual(out["Stok, suskaičiuok"], "stop")
+        self.assertEqual(out["__fingers"], [None, 5, 0, 2, 10])
+        self.assertEqual(out["__plural"], ["pirštą", "pirštus", "pirštų", "pirštų", "pirštą", "pirštus"])
 
 
 if __name__ == "__main__":

@@ -49,6 +49,12 @@ h2{font:700 18px var(--mono);margin:0;color:var(--dim);text-transform:uppercase;
 .cam video,.cam img,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
 .cam .empty{position:absolute;inset:0;display:grid;place-items:center;color:#bbb;font-size:18px}
 .hidden{display:none!important}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font-size:17px;padding:8px 12px;background:var(--bg)}
+.seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.nvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.nvgrid button{font-size:21px;min-height:64px;text-align:left;background:var(--bg);border-color:var(--ink)}
+.nvgrid button:disabled{opacity:.5}
 #gestures{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 #gestures button{font-size:20px;min-height:64px}
 #cues{display:grid;gap:10px}
@@ -104,6 +110,40 @@ h2{font:700 18px var(--mono);margin:0;color:var(--dim);text-transform:uppercase;
       </div>
       <div class="cam"><video id="video" class="hidden" playsinline muted></video><img id="mjpeg" class="hidden" alt=""><canvas id="overlay"></canvas>
         <div class="empty" id="camEmpty">👁</div></div>
+    </section>
+
+    <section class="card" id="nv">
+      <h2 data-i18n="nv.title">🧠 Neuron Vision</h2>
+      <p class="warnline" id="nvNote" hidden></p>
+      <div class="row"><span class="note" data-i18n="nv.role">Vaidmuo</span>
+        <div class="seg" id="nvRoles">
+          <button type="button" data-role="show" data-i18n="nv.role.show">🎙 Laidos svečias</button>
+          <button type="button" data-role="teacher" data-i18n="nv.role.teacher">🤖 Būrelio mokytojas</button>
+          <button type="button" data-role="yoga" data-i18n="nv.role.yoga">🧘 Jogos treneris</button>
+          <button type="button" data-role="helper" data-i18n="nv.role.helper">🫶 Pagalbininkas</button>
+        </div></div>
+      <div class="row"><span class="note" data-i18n="nv.voice">Balsas</span>
+        <div class="seg" id="nvVoices">
+          <button type="button" data-fx="robot" data-i18n="nv.voice.robot">Kris robotas</button>
+          <button type="button" data-fx="kid" data-i18n="nv.voice.kid">Kris vaikas</button>
+          <button type="button" data-fx="joga" data-i18n="nv.voice.joga">Kris joga</button>
+          <button type="button" data-fx="none" data-i18n="nv.voice.none">Kris</button>
+        </div></div>
+      <div class="nvgrid" id="nvTasks">
+        <button type="button" data-task="what" data-i18n="nv.t.what">🔎 Kas čia?</button>
+        <button type="button" data-task="me" data-i18n="nv.t.me">👕 Papasakok apie mane</button>
+        <button type="button" data-task="read" data-i18n="nv.t.read">🔤 Perskaityk</button>
+        <button type="button" data-task="picture" data-i18n="nv.t.picture">🖼 Kas paveikslėlyje?</button>
+        <button type="button" data-task="room" data-i18n="nv.t.room">🏠 Kur mes?</button>
+        <button type="button" data-task="pose" data-i18n="nv.t.pose">🧘 Pataisyk pozą</button>
+      </div>
+      <div class="row">
+        <input id="nvName" data-i18n-ph="nv.teach.ph" autocomplete="off" spellcheck="false" style="flex:1;min-width:180px;padding:12px 14px;border:2px solid var(--line);border-radius:var(--r);background:var(--bg)">
+        <button type="button" id="nvTeach" data-i18n="nv.teach">🎓 Įsimink</button>
+        <button type="button" id="nvForget" data-i18n="nv.forget">Pamiršk</button>
+      </div>
+      <p class="note" id="nvTaught"></p>
+      <p class="note" data-i18n="nv.privacy">Kadras siunčiamas AI modeliui tik paspaudus mygtuką. Žmonių neatpažįsta.</p>
     </section>
 
     <section class="card">

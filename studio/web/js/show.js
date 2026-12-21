@@ -47,6 +47,7 @@ $("stop").addEventListener("pointerdown", (e) => { e.preventDefault(); stopAll()
 $("stop").addEventListener("click", (e) => e.preventDefault());
 document.addEventListener("keydown", (e) => {
   if (e.target === $("typed")) { if (e.key === "Escape") { $("typed").blur(); stopAll(); } return; }
+  if (e.target === $("nvName")) return;
   if (e.code === "Space" || e.key === "Escape") { e.preventDefault(); if (!e.repeat) stopAll(); return; }
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^[1-9]$/.test(e.key)) { const c = CUES.cues[+e.key - 1]; if (c) { e.preventDefault(); playCue(c); } }
@@ -55,6 +56,11 @@ document.addEventListener("keydown", (e) => {
   else if (e.key.toLowerCase() === "f") { e.preventDefault(); countNow("fingers"); }
 });
 
+// ---------------------------------------------------------------- Neuron Vision state (role, voice, things taught this session)
+const NV = { role: "show", fx: "robot", taught: [], busy: false };
+const ROLE_VOICE = { show: "robot", teacher: "kid", yoga: "joga", helper: "none" };
+try { const s = JSON.parse(localStorage.getItem("r1nv") || "{}"); if (ROLE_VOICE[s.role]) NV.role = s.role; if (["robot", "kid", "joga", "none"].includes(s.fx)) NV.fx = s.fx; } catch (e) { /* private mode */ }
+
 // ---------------------------------------------------------------- voice out (Kris cloned voice via /api/tts, else the browser's)
 function volume() { return Math.max(0, Math.min(1, +$("vol").value / 100)); }
 async function speak(text, sig) {
@@ -62,7 +68,7 @@ async function speak(text, sig) {
   if (!text) return;
   if ($("voiceOn").checked && STATUS.eleven) {
     try {
-      audio = new Audio("/api/tts?text=" + encodeURIComponent(text));
+      audio = new Audio("/api/tts?fx=" + NV.fx + "&text=" + encodeURIComponent(text));
       audio.volume = volume();
       const a = audio;
       await new Promise((res, rej) => { a.onended = res; a.onerror = rej; a.play().catch(rej); sig.addEventListener("abort", () => { a.pause(); res(); }); });
@@ -142,6 +148,70 @@ async function countNow(what) {
   await speak(text, sig);
 }
 $("countObj").onclick = () => countNow("objects");
+
+// ---------------------------------------------------------------- Neuron Vision: one frame -> AI model -> spoken answer
+function nvPaint() {
+  document.querySelectorAll("#nvRoles button").forEach((b) => b.classList.toggle("on", b.dataset.role === NV.role));
+  document.querySelectorAll("#nvVoices button").forEach((b) => b.classList.toggle("on", b.dataset.fx === NV.fx));
+  $("nvTaught").textContent = NV.taught.length ? t("nv.taught", { list: NV.taught.map((x) => x.name).join(", ") }) : "";
+  try { localStorage.setItem("r1nv", JSON.stringify({ role: NV.role, fx: NV.fx })); } catch (e) { /* private mode */ }
+}
+document.querySelectorAll("#nvRoles button").forEach((b) => (b.onclick = () => { NV.role = b.dataset.role; NV.fx = ROLE_VOICE[NV.role]; nvPaint(); }));
+document.querySelectorAll("#nvVoices button").forEach((b) => (b.onclick = () => { NV.fx = b.dataset.fx; nvPaint(); }));
+function nvFrame() {   // the current camera picture as a JPEG, not mirrored, longest side 768 px
+  const el = vision.source === "robot" ? $("mjpeg") : $("video");
+  const w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight;
+  if (!w || !h) return null;
+  const k = Math.min(1, 768 / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+async function nvCamera(sig) {
+  if (vision.source !== "off") return;
+  setReply(t("sh.camwait"));
+  await camera(STATUS.camera ? "robot" : "webcam");
+  await sleep(1500, sig);
+}
+async function nvAsk(task, question) {
+  if (NV.busy) return;
+  ctl.abort(); ctl = new AbortController();
+  if (audio) audio.pause();
+  const sig = ctl.signal;
+  NV.busy = true; document.querySelectorAll("#nvTasks button").forEach((b) => (b.disabled = true));
+  try {
+    await nvCamera(sig);
+    if (sig.aborted) return;
+    const image = nvFrame();
+    if (!image) { setReply(t("nv.nocam")); return; }
+    setReply(t("nv.looking"));
+    let out;
+    try {
+      out = await api("/api/see", { image, role: NV.role, task, question: question || "", taught: NV.taught, language: EN ? "English" : "Lithuanian" });
+    } catch (e) { logLine("❌ 👁 " + srv(e.message)); setReply(t("nv.err")); return; }
+    if (sig.aborted) return;
+    if (out.mock || !out.reply) { $("nvNote").hidden = false; $("nvNote").textContent = t("nv.nokey"); setReply(t("nv.nokey")); return; }
+    logLine("👁 " + task + " · " + out.reply);
+    await speak(out.reply, sig);
+  } finally { NV.busy = false; document.querySelectorAll("#nvTasks button").forEach((b) => (b.disabled = false)); }
+}
+document.querySelectorAll("#nvTasks button").forEach((b) => (b.onclick = () => nvAsk(b.dataset.task)));
+$("nvTeach").onclick = async () => {
+  const name = $("nvName").value.trim().slice(0, 60);
+  if (!name) { $("nvName").focus(); return; }
+  ctl.abort(); ctl = new AbortController();
+  const sig = ctl.signal;
+  await nvCamera(sig);
+  const image = nvFrame();
+  if (!image) { setReply(t("nv.nocam")); return; }
+  NV.taught = NV.taught.filter((x) => x.name !== name).concat([{ name, image }]).slice(-4);   // kept in this tab only
+  $("nvName").value = ""; nvPaint();
+  logLine("🎓 " + name);
+  await speak(t("nv.taught.said", { name }), sig);
+};
+$("nvName").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") $("nvTeach").click(); });
+$("nvForget").onclick = () => { NV.taught = []; nvPaint(); };
+nvPaint();
 $("countFing").onclick = () => countNow("fingers");
 
 // ---------------------------------------------------------------- cue cards (offline)
@@ -283,6 +353,7 @@ $("langBox").replaceWith(langSwitch(async () => { await stopAll(); return true; 
   } catch (e) { setReply("❌ " + srv(e.message)); return; }
   buildCues();
   $("aiNote").textContent = STATUS.ai_key ? t("sh.ai.on") : t("sh.ai.off");
+  if (!STATUS.ai_key) { $("nvNote").hidden = false; $("nvNote").textContent = t("nv.nokey"); }
   $("warm").hidden = !STATUS.eleven;
   if (CUES.dropped && CUES.dropped.length) logLine("⚠️ not whitelisted, ignored: " + CUES.dropped.join(", "));
   if (!SR) micNote(t("sh.nomic"));

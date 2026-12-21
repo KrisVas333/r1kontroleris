@@ -419,6 +419,11 @@ def robotize(pcm, rate=16000, fx="robot"):
     import array
     import math
     x = array.array("h"); x.frombytes(pcm)
+    if fx in ("kid", "joga") and x:
+        # kid: 22 % faster playback = higher, lighter voice · joga: 7 % slower = lower, calmer voice. No other effect.
+        k = 1 / 1.22 if fx == "kid" else 1.07
+        n = int(len(x) * k)
+        return array.array("h", [x[min(len(x) - 1, int(i / k))] for i in range(n)]).tobytes()
     if fx != "robot" or not x:
         return pcm
     # 1) pitch/tempo drop 8 % by resampling (deeper, more "chassis")
@@ -648,6 +653,57 @@ def llm_reply(cfg, persona, history, text, key):
         return json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
     except ValueError:
         return {"reply": raw.strip(), "command": None}
+
+
+SEE_RULES = """You are the eyes and voice of a humanoid robot (Unitree R1) in a live demo. You get ONE camera frame.
+Answer in 1-3 short spoken sentences, plain words, no lists, no markdown, no emoji. Say only what is visible.
+If something is unclear or too small to read, say so; never invent text, brands or objects.
+People: describe clothing, colours, what they hold or do. NEVER say who a person is, and never guess age, health,
+ethnicity, religion or anything else about a person beyond what they visibly wear or do. Children may be present.
+You are a demo, not a doctor: for medicine or health, read the label aloud and say to ask a pharmacist or doctor."""
+
+SEE_ROLES = {
+    "show": "ROLE: friendly, witty show guest. One light, kind joke is welcome. Never mock a person.",
+    "teacher": "ROLE: after-school robotics teacher for children 6-10. Simple words, encouraging. If you see a build, "
+               "a robot, bricks or a drawing: name what is done well, then one thing to try next.",
+    "yoga": "ROLE: calm yoga instructor. Look at the person's body pose. Name the pose if you know it, praise one "
+            "thing, then give ONE gentle correction (arms, back, feet or breath). Slow, soft wording.",
+    "helper": "ROLE: patient helper for an older person. Speak slowly and clearly. Read any label, sign or text "
+              "aloud exactly, say what the object is and what it is for.",
+}
+SEE_TASKS = {
+    "see": "TASK: say what you see: the main objects, their colours, and where this probably is.",
+    "me": "TASK: describe the person in front of you: clothing type and colours, any text or picture on the clothes, "
+          "what they hold. Follow the people rules strictly.",
+    "read": "TASK: read aloud all text you can see (clothes, signs, books, screens, packages). Say where it is.",
+    "picture": "TASK: someone is holding up a picture, photo, drawing or screen. Say what is shown inside it.",
+    "room": "TASK: say what kind of room or place this is and which details tell you that.",
+    "pose": "TASK: look at the body pose and coach it.",
+    "what": "TASK: someone is holding one object up to the camera. Name it, then one interesting fact about it.",
+}
+
+
+def see_reply(cfg, image_b64, role, task, language, key, taught=None, question=""):
+    """One camera frame (base64 JPEG) -> {"reply": text}. `taught` = [{"name", "image"}] shown earlier in this session."""
+    if not key:
+        return {"reply": "", "mock": True}
+    system = "%s\n\n%s\n%s\nLanguage: %s" % (SEE_RULES, SEE_ROLES.get(role, SEE_ROLES["show"]),
+                                               SEE_TASKS.get(task, SEE_TASKS["see"]), language)
+    content = []
+    for item in (taught or [])[:4]:
+        content.append({"type": "text", "text": "Earlier I was shown this and told it is called: %s" % str(item.get("name", ""))[:60]})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": item.get("image", "")}})
+    if taught:
+        content.append({"type": "text", "text": "If the new frame shows one of those things, use the name I was taught."})
+    content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}})
+    content.append({"type": "text", "text": ("The person asks: %s" % question[:300]) if question else "This is what the camera sees now."})
+    body = {"model": cfg.get("vision_model") or cfg["llm_model"], "max_tokens": 220, "system": system,
+            "messages": [{"role": "user", "content": content}]}
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(),
+                                 headers={"x-api-key": key, "anthropic-version": "2023-06-01",
+                                          "content-type": "application/json"})
+    out = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    return {"reply": "".join(b.get("text", "") for b in out.get("content", [])).strip()}
 
 
 def run_agent(robot, name, lines):

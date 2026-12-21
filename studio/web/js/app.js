@@ -483,6 +483,18 @@ function showTab(name) {
 }
 document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => showTab(t.dataset.tab)));
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => robot.view(b.dataset.view)));
+// Simulation size: normal · half screen · full screen. Run and Stop in the header stay visible in every size.
+function setSimSize(size) {
+  if (size !== "half" && size !== "full") size = "normal";
+  document.body.classList.toggle("sim-half", size === "half");
+  document.body.classList.toggle("sim-full", size === "full");
+  document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("on", b.dataset.size === size));
+  try { localStorage.setItem("r1simsize", size); } catch (e) { /* private mode */ }
+  setTimeout(() => Blockly.svgResize(ws), 0);
+}
+const simSize = () => (document.body.classList.contains("sim-full") ? "full" : document.body.classList.contains("sim-half") ? "half" : "normal");
+document.querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => { setSimSize(simSize() === b.dataset.size ? "normal" : b.dataset.size); b.blur(); }));
+try { setSimSize(localStorage.getItem("r1simsize")); } catch (e) { /* private mode */ }
 $("modeSim").onclick = () => setMode(false);
 $("langBox").replaceWith(langSwitch(async () => { if (run) await stopAll(); return true; }));  // reload rebuilds blocks + menus
 $("aiLang").value = SPEECH;
@@ -524,6 +536,7 @@ $("camSource").onchange = async (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("input, textarea, .blocklyWidgetDiv")) return;
   if (e.code === "Space") { e.preventDefault(); stopAll(); return; }
+  if (e.key === "Escape" && simSize() === "full") { setSimSize("normal"); return; }
   if ($("driveOn").checked && KEYMAP[e.code]) { held.add(e.code); e.preventDefault(); return; }
   if (/^[0-9]$/.test(e.key)) { const name = hotkeys[(+e.key + 9) % 10]; if (name) playNow({ dance: name }, moveTitle(name, LIB.dances[name].title)); return; }
   if (e.key === "Enter" && !run) start(compile(ws).main);

@@ -148,3 +148,17 @@ kbd.on { background: var(--ink); color: #fff; }
 .robotchip.off { border-color: var(--red); color: var(--red); }
 #langBox, .top .langsw { flex: 0 0 auto; }
 .top .project { min-width: 60px; flex: 0 1 auto; }
+
+/* simulation size: half screen / full screen (buttons on the 3D view) */
+.viewbtns .sep { width: 1px; background: var(--line); margin: 0 3px; }
+.viewbtns button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+body.sim-half .layout { grid-template-columns: minmax(0, 1fr) 50%; }
+body.sim-full .layout { grid-template-columns: 0 minmax(0, 1fr); }
+body.sim-full .blocks { visibility: hidden; overflow: hidden; }
+body.sim-full .side { border-left: 0; }
+body.sim-half .side > :not(.viewport), body.sim-full .side > :not(.viewport) { display: none; }
+body.sim-half .viewport, body.sim-full .viewport { flex: 1 1 auto; border-bottom: 0; }
+@media (max-width: 900px) {
+  body.sim-half .layout { grid-template-columns: 1fr; grid-template-rows: 50% 50%; }
+  body.sim-full .layout { grid-template-columns: 1fr; grid-template-rows: 0 minmax(0, 1fr); }
+}

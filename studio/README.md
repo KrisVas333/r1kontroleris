@@ -50,6 +50,9 @@ One screen for a live set: hold-to-talk mic, hands-free with a wake word („R1�
 - **Gestures:** only the persona whitelist (hello, wave_demo, shrug, thumbs_up_both, bow, cheer, happy, proud). The server drops any other name the AI or a card gives.
 - **⚠️ Simulator / dry-run only.** The page sends every gesture with `live:false`; on `--live` the server sends `/show.html` to R1 Remote like the Studio. Voice plays from the laptop (put a speaker behind the robot). Moving the real robot from this page needs its own server-side gate first.
 - Speech recognition is Chrome's (sends audio to Google, needs internet). No internet: use the cards or type in the box.
+- **🧠 Neuron Vision (AI eyes)** `POST /api/see`: one camera frame goes to the Claude vision model only when a button is pressed, and the answer is spoken. 6 tasks (what is this · tell me about me · read it · what is in the picture · where are we · fix my pose), 4 roles (show guest · club teacher · yoga trainer · helper for seniors), and **🎓 Remember** (show a thing, type its name; up to 4, kept in that browser tab only). Rules in `r1ctl.py` `SEE_RULES`: says only what is visible, never says who a person is, never guesses age or health, reads medicine labels but gives no advice. Needs `~/.config/anthropic/api_key` and internet; without a key the card says it is off. Model: `vision_model` in `r1ctl/config.yaml`, else `llm_model`. ⚠️ Checked with one still picture; not yet tested on a live webcam in front of people.
+- **Voices** `/api/tts?fx=`: `robot` · `kid` (22 % faster, higher) · `joga` (7 % slower, lower) · `none` (clean). All are Kris's cloned voice; a role picks its voice, the buttons override it. ⚠️ kid and joga not ear-checked.
+- **Studio 3D view size:** ◧ Half / ⛶ Full buttons on the 3D view (Esc leaves full screen). Run and Stop stay visible.
 - Tests: `tests/test_show.py` (17, incl. the page router in Node).
 
 ## Tabs

@@ -662,6 +662,18 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(save_arm(data))
             if self.path == "/api/save":
                 return self.send_json(save_dance(data))
+            if self.path == "/api/see":  # AI eyes: one frame from the page's camera -> one short spoken answer
+                img = str(data.get("image", "")).split(",")[-1]
+                if not img or len(img) > 1_500_000:
+                    return self.send_json({"error": "no camera picture"}, 400)
+                taught = [{"name": t.get("name", ""), "image": str(t.get("image", "")).split(",")[-1]}
+                          for t in (data.get("taught") or [])[:4] if isinstance(t, dict) and len(str(t.get("image", ""))) < 1_500_000]
+                key = r1ctl.read_secret("ANTHROPIC_API_KEY", "~/.config/anthropic/api_key")
+                lang = "English" if data.get("language") == "English" else "Lithuanian"
+                out = r1ctl.see_reply(r1ctl.config(), img, data.get("role"), data.get("task"), lang, key,
+                                      taught=taught, question=str(data.get("question", "")))
+                log("👁 %s" % (out.get("reply") or "(no AI key)"))
+                return self.send_json(out)
             if self.path == "/api/ai":
                 name = data.get("persona", "host")
                 if name == SHOW_PERSONA and show_stop_hit(data.get("text", "")):
